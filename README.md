@@ -1,6 +1,6 @@
-### Yeda Labs – Custom HLS Video Player
+### Custom HLS Video Player
 
-This project implements the Yeda Labs developer assignment: a custom video player built from scratch in React + TypeScript, with HLS streaming, resolution switching, chapter-based timeline, and rich timeline interactions (hover tooltip and click-to-seek).
+This project implements a custom video player built from scratch in React + TypeScript, with HLS streaming, resolution switching, chapter-based timeline, and rich timeline interactions (hover tooltip and click-to-seek).
 
 ### Tech stack
 
