@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
 import type { Chapter, PlayerSource, QualityLevel } from '../types/video'
 import { ControlsBar } from './controls/ControlsBar'
-import { Timeline } from './timeline/Timeline'
 import { VideoElement } from './VideoElement'
+import { Timeline } from './timeline/Timeline'
 
 interface VideoPlayerProps {
   source: PlayerSource
