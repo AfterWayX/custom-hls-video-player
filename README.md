@@ -25,69 +25,53 @@ This project implements the Yeda Labs developer assignment: a custom video playe
   - Playback speed selector (0.5x, 1x, 1.5x, 2x).
   - Fullscreen toggle using the browser Fullscreen API.
 
-### Running the project locally
+### Setup and run
 
-Prerequisites:
+**Prerequisites**
 
-- **Node.js 20.19+ or 22.12+** (Vite warns on other versions, although it may still work).
-- **npm** (comes with Node.js).
+- **Node.js** 20.19+ or 22.12+ (LTS recommended).
+- **npm** (included with Node.js). Use npm to avoid Yarn PnP path issues with Vite; if you use Yarn, set `nodeLinker: node-modules` in `.yarnrc.yml`.
 
-Steps:
+**Steps**
 
 1. Install dependencies:
-
    ```bash
    npm install
    ```
 
 2. Start the dev server:
-
    ```bash
    npm run dev
    ```
 
-3. Open the printed URL (by default `http://localhost:5173`) in a modern browser.
+3. Open the URL printed in the terminal (e.g. `http://localhost:5173`) in a modern browser. The player loads with the sample HLS source and chapters from `App.tsx`.
 
-4. A sample video is wired in using the assignment’s **test input** (HLS playlist URL, total length, and chapter metadata).
+**Other commands**
 
-To create a production build:
+- **Production build:** `npm run build`
+- **Preview build:** `npm run preview`
+- **Lint:** `npm run lint`
 
-```bash
-npm run build
-```
+**Changing the video or chapters**  
+Edit the `testSource` object in `App.tsx`: `hlsPlaylistUrl`, `videoLength`, and the `chapters` array (`{ title, start, end }`). The timeline and tooltip update from that data.
 
-To preview the production build:
+### Key decisions and challenges
 
-```bash
-npm run preview
-```
+**Implementing chapters** was one of the more interesting parts. The goal was a single bar where both overall progress and chapter segments (with visible gaps) are shown, and where the tooltip never leaves the bar.
 
-### Key implementation notes
+- **Segment layout:** Chapters are rendered with flex and `flex: durationSec 1 0` so each segment’s width is proportional to its length. A small gap between segments makes chapter boundaries clear and avoids a single solid bar.
+- **Progress that respects chapters:** Instead of one full-width progress fill, progress is drawn **per chapter**: each segment has its own fill whose width is the “played fraction” of that chapter (`(currentTime - chapter.start) / (chapter.end - chapter.start)`). That keeps the same gaps visible in the played region and avoids progress overlapping into the next chapter.
+- **Tooltip at the edges:** Positioning the tooltip by raw hover percent made it spill outside the bar at the ends. The fix was **ref-based clamping**: measure the track and tooltip in `useLayoutEffect`, compute min/max `left` so the tooltip stays fully inside, and clamp the hover percent to that range. The tooltip then “stops” at the container edges without using `overflow: hidden`.
+- **Hover → time → chapter:** Hover position is converted to time (`percent * duration`), then the current chapter is resolved with `chapters.find(c => time >= c.start && time <= c.end)` so the tooltip shows the correct title and time.
 
-- **Entry point**: `App.tsx` renders `VideoPlayer` with the provided test data (HLS URL, duration, and chapter list).
-- **HLS integration**: `VideoElement` wraps the native `<video>` element and:
-  - Uses native HLS where supported (`canPlayType('application/vnd.apple.mpegurl')`).
-  - Otherwise, instantiates `Hls` from `hls.js`, attaches it to the video element, and listens for:
-    - `MANIFEST_PARSED` to expose available quality levels to the parent.
-    - `LEVEL_SWITCHED` to track the active resolution.
-- **Resolution switching**: the parent player tracks quality levels and the selected level, and passes the requested level index back down to `VideoElement`, which sets `hls.currentLevel`.
-- **Timeline + chapters**: the `Timeline` component:
-  - Calculates chapter segment widths as a percentage of total duration.
-  - Computes hovered time from mouse position over the bar.
-  - Derives the hovered chapter from that time and shows it in a tooltip.
-  - Calls back to the parent on click to seek the underlying video element.
-- **Styling**:
-  - Player UI is styled in `styles/player.css` with a dark, modern look:
-    rounded container, soft gradients, chapter stripes, and a floating tooltip.
-  - Layout is responsive down to tablet widths, collapsing the control bar for smaller screens.
+**Other notable decisions**
+
+- **HLS:** Use native HLS where supported (e.g. Safari); otherwise `hls.js` with `loadSource` then `attachMedia`, and stable effect dependencies to avoid repeated init and “play() interrupted” issues.
+- **Controls visibility:** Bottom panel is hidden by default and shown on `.player-video-container:hover` with a short hide delay to reduce flicker when moving to the bar.
+- **Fullscreen:** Fullscreen is applied to the video container (not the whole page) so only the player goes fullscreen; CSS uses `object-fit: contain` and no `max-height` so the video fills the viewport.
+- **Keyboard:** Space/Enter (play/pause), M (mute toggle with stored volume), and Left/Right (seek ±5 s) are handled on the focusable video wrapper so they work after clicking the video, without capturing keys when focus is in inputs.
 
 ### Modifying the test input
 
-To try different videos or chapter sets, update the `testSource` object in `App.tsx`:
-
-- `hlsPlaylistUrl`: HLS `.m3u8` URL.
-- `videoLength`: total duration in seconds.
-- `chapters`: array of `{ title, start, end }` objects.
-
-The player will automatically recalculate chapter segment widths and hover behaviour based on the new chapters.
+Update the `testSource` object in `App.tsx`: `hlsPlaylistUrl` (HLS `.m3u8` URL), `videoLength` (seconds), and `chapters` (array of `{ title, start, end }`). The player recalculates segment widths and hover behaviour automatically.
 
